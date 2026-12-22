@@ -1,0 +1,4 @@
+# saved page snapshots used as test fixtures
+scripts/fixtures/** linguist-generated
+# design mockup pages
+docs/** linguist-documentation
