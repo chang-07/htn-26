@@ -559,6 +559,12 @@ export async function sendPhoto(env: Env, chatId: string, url: string): Promise<
 type CardPart = ReturnType<typeof appCardPart>;
 
 /**
+ * Linq draws experiences in one-to-one chats only. A group gets
+ * `400 an action can only be sent to one recipient`, every time.
+ */
+const groupRefused = (err: unknown) => /only be sent to one recipient/i.test(String((err as Error)?.message ?? err));
+
+/**
  * Experiences are cards drawn by Linq's own iMessage extension, so they need no
  * app identity of ours. The plan is a `link` card; the cart tries `agentpay`
  * first (a native payment card) and falls back to `link`, because agentpay may
@@ -597,6 +603,12 @@ async function sendExperienceCard(env: Env, chatId: string, part: CardPart, kind
   try {
     sent = await linq.chats.messages.send(chatId, { message: { experience: experienceFor(part, kind) } });
   } catch (err) {
+    if (groupRefused(err)) {
+      // The ticket photo is already in the thread, so the link is all that is missing.
+      log("info", "linq", "card.group_fallback", { chat: short(chatId), kind });
+      const res = await linq.chats.messages.send(chatId, { message: { parts: [{ type: "text", value: `${kind === "cart" ? "check out" : "vote here"}: ${part.url}` }] } });
+      return res.message.id;
+    }
     if (kind !== "cart") throw err;
     log("warn", "linq", "card.agentpay_rejected", { chat: short(chatId), error: String(err).slice(0, 200) });
     forceLink = true;
