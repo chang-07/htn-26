@@ -513,7 +513,10 @@ export class PlanAgent extends Agent<Env, PlanState> {
     if (this.getMeta("plan_ticket_key") === key && fresh) return;
     this.setMeta("plan_ticket_key", key);
     this.setMeta("plan_ticket_at", String(Date.now()));
-    await this.postTicket("plan", planTicket(this.state));
+    const id = await this.postTicket("plan", planTicket(this.state));
+    // A tapback on the ballot's photo is a vote too: in a group, where Linq
+    // will not draw the card, it is the only picture of the options there is.
+    if (id && this.state.status === "voting") this.setMeta("card_message_ids", JSON.stringify([...this.cardIds(), id].slice(-30)));
   }
 
   /**
