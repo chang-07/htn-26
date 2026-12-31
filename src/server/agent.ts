@@ -330,10 +330,13 @@ export class PlanAgent extends Agent<Env, PlanState> {
   }
 
   /** Why this message should wake the model, or null to stay asleep. */
-  private wakeReason(msg: { isGroup?: boolean; mentionsMe?: boolean; replyToId?: string }): string | null {
+  private wakeReason(msg: { text: string; isGroup?: boolean; mentionsMe?: boolean; replyToId?: string }): string | null {
     if (this.getMeta("is_group") !== "1") return "direct chat";
     if (msg.mentionsMe) return "mention";
     if (msg.replyToId && this.isOwnMessage(msg.replyToId)) return "reply";
+    // A typed "@whim" is only a real mention if the sender picked it from the
+    // iMessage popup; typed out by hand, or sent over SMS/RCS, it is plain text.
+    if (/(^|\s)@whim\b/i.test(msg.text)) return "typed mention";
     if (Date.now() < Number(this.getMeta("awaiting_answer_until") ?? 0)) {
       const wakes = Number(this.getMeta("awaiting_answer_wakes") ?? 0) + 1;
       this.setMeta("awaiting_answer_wakes", String(wakes));
