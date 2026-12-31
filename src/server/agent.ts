@@ -670,7 +670,12 @@ export class PlanAgent extends Agent<Env, PlanState> {
       this.setMeta(`pay_waiting:${payer}`, shop);
       const token = await store.tokenFor(payer);
       this.note("info", "pay.needs_address", { who: mask(payer), event: !!toEvent });
-      await sendLinkCard(this.env, this.name, {
+      // The link carries their private token, so in a group it goes to their own
+      // chat with the agent (where they set up payments), never to the thread.
+      const group = this.getMeta("is_group") === "1";
+      if (group && !profile?.dmChat) return void (await this.say(`${who}, text me directly first so i can ask where it ships, then thumbs up the cart again`));
+      if (group) await this.say(`${who}, i sent you the address form directly. i'll pay for ${cart.shop} as soon as it's saved`);
+      await sendLinkCard(this.env, group ? profile!.dmChat! : this.name, {
         title: toEvent ? (delivery.confirmed || delivery.source === "venue" ? "Ship it to the event?" : "Where is the event?") : "Where should it ship?",
         subtitle: toEvent
           ? `${who}: check the address and save. I'll pay for ${cart.shop} as soon as you do.`
